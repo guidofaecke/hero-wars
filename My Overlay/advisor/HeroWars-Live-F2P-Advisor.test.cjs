@@ -126,6 +126,31 @@ test('patron combination reports incomplete data and never duplicates a pet', ()
     assert.ok(api.petCombination({ ...live, pets: null }).some((text) => text.includes('unavailable')));
 });
 
+test('all twelve library-defined pets participate without guessing new pet skill effects', () => {
+    const petIds = [6000, 6001, 6002, 6003, 6004, 6005, 6006, 6007, 6008, 6009, 6011, 6099];
+    const data = { pet: Object.fromEntries(petIds.map((id) => [id, {
+        name: id === 6099 ? 'Garnet' : undefined,
+        favorHeroes: [4], favorStats: [], isPlayable: 1
+    }])) };
+    const { api } = harness(null, { lib: { data } });
+    const live = state();
+    live.teams.mission = { heroes: [4], pet: 6099 };
+    live.pets = Object.fromEntries(petIds.map((id) => [id, { id, color: 7, level: 100, power: id === 6099 ? 100000 : 10 }]));
+    const output = api.petCombination(live, data);
+    assert.ok(output.some((text) => text.includes('-> Garnet')));
+    const unscored = output.find((text) => text.includes('skill effects unscored'));
+    for (const name of ['Albus', 'Biscuit', 'Cain', 'Fenris', 'Garnet', 'Mara', 'Merlin', 'Robin', 'Vex']) {
+        assert.ok(unscored.includes(name), name);
+    }
+    assert.ok(unscored.includes('Garnet (current active pet)'));
+    assert.ok(output.some((text) => text.includes('Active team pet: Axel')));
+    delete data.pet[6006];
+    delete data.pet[6001];
+    delete data.pet[6008];
+    assert.ok(api.petCombination(live, data).some((text) => text.includes('no scored survival choice')));
+    assert.ok(api.petCombination(live, data).some((text) => text.includes('Incomplete library eligibility')));
+});
+
 test('team impact identifies Dorian physical beneficiaries but not invented profiles', () => {
     const { api } = harness();
     const live = state();

@@ -162,9 +162,16 @@ are small readiness tie-break contributions. These are rule weights, not
 measured bonus values; library multipliers and actual pet intelligence are
 not used to claim effective HP or damage gains.
 
-The active pet is selected separately among playable Violet-ready defensive
-pets: Axel, then Oliver, then Khorus. Active use does not exclude patronage
-for that pet. Unclassified pets/skills are not guessed. The section reports
+Every owned library-defined playable Violet-ready pet is considered for
+active use. Scored survival preferences remain Axel, then Oliver, then Khorus.
+Other eligible pets are listed as **unscored, not ranked**, with the current
+active pet marked; unknown effects do not imply weaker pets. Missing library
+eligibility is reported rather than guessed. No scored choice is claimed to
+outperform those unscored candidates. Live localization/library names cover
+new pets such as Garnet without guessing its ID. Use the [Pet Stats Overlay](../pet/README.md)'s
+**Library** mode to export definitions for further skill-rule development.
+Active use does not exclude patronage for that pet. Unclassified pets/skills
+are not guessed. The section reports
 suggested changes from current patrons and incomplete assignments.
 
 This is a best combination **under those survival rules**, not a globally

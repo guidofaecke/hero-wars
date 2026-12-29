@@ -44,6 +44,10 @@ benchmark, dynamic class weights, and star multipliers without a fixed level
 cap. Promotion hints review the active squad's color ranks and equipped gear.
 Pet milestones default to Violet (7), or Violet+2 (9) when an explicit library
 Loyalty Skill descriptor is available; manual goals override these defaults.
+Pet combinations consider all owned Violet-ready patrons with library
+eligibility. Active-pet candidates include all owned Violet-ready playable
+pets, but only Axel, Oliver, and Khorus have scored survival rules; other
+candidates are explicitly unscored, not assumed weaker.
 
 Recommendations are **heuristics**, not verified optimal builds, affordability
 calculations, or measured stat-per-material returns. The advisor never spends,
@@ -58,6 +62,9 @@ Additional userscripts cover [heroes](My%20Overlay/hero/README.md),
 [ascension](My%20Overlay/ascension/README.md), and
 [ascension inventory](My%20Overlay/ascension-inventory/README.md).
 Each guide links to its userscript and explains controls, data sources, and limits.
+The Pet Stats Overlay also provides **Mode > Library** JSON for all available
+pet definitions, including unowned pets and raw skill references. Live names
+support newer pets such as Garnet when available, without guessed IDs.
 
 ### Using overlay data with AI
 
@@ -83,10 +90,10 @@ game mode simultaneously.
 ## Regression tests
 
 Tests use Node.js's built-in test runner with mocked game APIs and DOM behavior;
-they do not replace live game verification. Run the advisor suite with:
+they do not replace live game verification. Run the advisor and pet-overlay suites with:
 
 ```sh
-node --test "My Overlay/advisor/HeroWars-Live-F2P-Advisor.test.cjs"
+node --test "My Overlay/advisor/HeroWars-Live-F2P-Advisor.test.cjs" "My Overlay/pet/pet-overlay.test.cjs"
 ```
 
 Other tool directories include their own `.test.cjs` suites.

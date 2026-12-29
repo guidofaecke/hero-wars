@@ -10,7 +10,7 @@ AI-sharing precautions, and automation safety.
 | Menu | [Azra submenu and supported tools](menu/README.md) |
 | Advisor | [Live F2P Investment Advisor](advisor/README.md) |
 | Hero | [Hero Stats Overlay and Soul Farm](hero/README.md) |
-| Pet | [Pet Stats Overlay](pet/README.md) |
+| Pet | [Pet Stats Overlay: roster and full available library exports](pet/README.md) |
 | Titan | [Titan Stats Overlay](titan/README.md) |
 | Resource | [Resource Inventory Overlay](resource/README.md) |
 | Ascension | [Ascension Stats Overlay](ascension/README.md) |

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Hero Wars - Live F2P Investment Advisor
 // @namespace    http://tampermonkey.net
-// @version      0.1.18
+// @version      0.1.19
 // @description  Read-only live account advisor with editable account-specific investment goals
 // @match        https://www.hero-wars.com/*
 // @match        https://www.hero-wars.cn/*
@@ -120,6 +120,9 @@
         const translated = typeof cheats !== 'undefined' && typeof cheats.translate === 'function'
             ? cheats.translate(key) : null;
         if (typeof translated === 'string' && translated && translated !== key) return translated;
+        const definition = typeof lib === 'undefined' ? null : lib.data?.pet?.[id];
+        if (kind.toLowerCase() === 'pet' && typeof definition?.name === 'string' &&
+            definition.name.trim() && !definition.name.startsWith('LIB_')) return definition.name.trim();
         return kind.toLowerCase() === 'pet' && PET_NAMES[id] ? PET_NAMES[id] : `${kind} #${id}`;
     }
 
@@ -279,16 +282,29 @@
                 : `${name('Hero', id)}: no unique ready patron could be assigned. Lower-color pets were not evaluated as equivalent to Violet pets.`);
         }
         const activeRules = { 6006: 100, 6001: 80, 6008: 70 };
-        const active = Object.values(state.pets).filter((pet) => numeric(pet.color) >= 7 &&
-            Number(data?.pet?.[pet.id]?.isPlayable) === 1 && activeRules[pet.id])
+        const playable = Object.values(state.pets).filter((pet) => numeric(pet.color) >= 7 &&
+            Number(data?.pet?.[pet.id]?.isPlayable) === 1);
+        const active = playable.filter((pet) => activeRules[pet.id])
             .sort((a, b) => activeRules[b.id] - activeRules[a.id] ||
                 (numeric(b.power) ?? 0) - (numeric(a.power) ?? 0))[0];
+        const currentActive = Number(Array.isArray(state.teams?.mission)
+            ? state.teams.mission.find((id) => Number(id) >= 6000) : state.teams?.mission?.pet);
+        const unscored = playable.filter((pet) => !activeRules[pet.id]);
         result.push(active
             ? `Active team pet: ${name('Pet', active.id)}. ${
                 active.id === 6006 ? 'Survival rule favors team damage spreading.' :
                     active.id === 6001 ? 'Fallback survival rule favors healing support.' : 'Fallback survival rule favors protection against control.'
             } Active pet selection is separate from unique patron assignments; the same pet may serve both roles.`
-            : 'Active team pet: no owned Violet-ready playable pet matches the current survival rules (Axel, Oliver, Khorus). Keep your current choice and review manually.');
+            : 'Active team pet: no scored survival choice is available. Keep your current choice and review the unscored library-defined candidates manually.');
+        if (unscored.length) result.push(`Additional active-pet candidates (skill effects unscored, not ranked): ${
+            unscored.map((pet) => `${name('Pet', pet.id)}${pet.id === currentActive ? ' (current active pet)' : ''}`).join(', ')
+        }. Unknown effects are not treated as weaker; the scored survival choice is not a comparison against these pets.`);
+        const unknown = Object.values(state.pets).filter((pet) =>
+            ![0, 1].includes(Number(data?.pet?.[pet.id]?.isPlayable)) ||
+            data?.pet?.[pet.id]?.isPlayable == null || !Array.isArray(data?.pet?.[pet.id]?.favorHeroes));
+        if (unknown.length) result.push(`Incomplete library eligibility: ${
+            unknown.map((pet) => name('Pet', pet.id)).join(', ')
+        }. Missing active/patron eligibility is not guessed.`);
         return result;
     }
 

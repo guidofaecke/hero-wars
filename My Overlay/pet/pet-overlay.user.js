@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HWDE Pet Stats Overlay
 // @namespace    hwde-pet-overlay
-// @version      0.1.1
+// @version      0.1.2
 // @match        https://www.hero-wars.com/*
 // @match        https://www.hero-wars.cn/*
 // @match        https://apps-1701433570146040.apps.fbsbx.com/*
@@ -43,6 +43,30 @@
     var RANK_REQUIRED_GEM_LEVEL = {
         1: 5, 2: 5, 3: 10, 4: 15, 5: 15, 6: 15, 7: 20, 8: 25, 9: 30
     };
+
+    function libraryPets() {
+        var live = typeof lib !== 'undefined' && lib.data && lib.data.pet;
+        return Object.assign({}, petDefs.pet || {}, live || {});
+    }
+
+    function petName(id, definition) {
+        var key = 'LIB_PET_NAME_' + id;
+        var translated = typeof cheats !== 'undefined' && typeof cheats.translate === 'function'
+            ? cheats.translate(key) : null;
+        if (typeof translated === 'string' && translated && translated !== key) return translated;
+        if (definition && typeof definition.name === 'string' && definition.name.trim() &&
+            definition.name.indexOf('LIB_') !== 0) return definition.name.trim();
+        return PET_NAMES[id] || ('Pet #' + id);
+    }
+
+    function buildLibraryRecords() {
+        var definitions = libraryPets();
+        return Object.keys(definitions).filter(function (id) {
+            return Number.isInteger(Number(id)) && Number(id) >= 6000 && Number(id) <= 6999;
+        }).map(function (id) {
+            return { id: Number(id), pet: petName(id, definitions[id]), definition: definitions[id] };
+        }).sort(function (a, b) { return a.id - b.id; });
+    }
 
     function savePetDefs(obj) {
         if (!obj || typeof obj !== 'object') return;
@@ -168,13 +192,14 @@
     }
 
     function buildPetRecord(p) {
+        var definition = libraryPets()[p.id] || null;
         var patronId = p.patronHeroId || p.heroId || p.patron || null;
         var patronName = patronId ? (HERO_NAMES[patronId] || ('Hero #' + patronId)) : null;
         var lvl = p.level || 0;
         var color = p.color || 1;
         return {
             id: p.id,
-            pet: PET_NAMES[p.id] || ('Pet #' + p.id),
+            pet: petName(p.id, definition),
             level: lvl,
             stars: p.star || 0,
             rank: RANKS[color] || ('Color ' + color),
@@ -183,7 +208,8 @@
             nextRankRequirements: buildNextRankRequirements(p),
             gems: normalizeGemSlots(p.gems || p.stones || p.slots),
             patronHero: patronName,
-            patronHeroId: patronId
+            patronHeroId: patronId,
+            libraryDefinition: definition
         };
     }
 
@@ -259,7 +285,7 @@
                 modeBtn.style.display = open ? 'inline-block' : 'none';
             };
             modeBtn.onclick = function () {
-                viewMode = (viewMode === 'json') ? 'tsv' : 'json';
+                viewMode = viewMode === 'json' ? 'tsv' : viewMode === 'tsv' ? 'library' : 'json';
                 modeBtn.textContent = 'Mode: ' + viewMode.toUpperCase();
                 render();
             };
@@ -269,6 +295,13 @@
             document.body.appendChild(box);
         }
         document.getElementById('hwde-pet-btn').textContent = 'Pets (' + pets.length + ')';
+        if (viewMode === 'library') {
+            var libraryRecords = buildLibraryRecords();
+            document.getElementById('hwde-pet-txt').value = libraryRecords.length
+                ? JSON.stringify(libraryRecords, null, 2)
+                : 'Pet library unavailable. Wait for the game library to load; no pet IDs or skills are guessed.';
+            return;
+        }
         if (!pets.length) {
             document.getElementById('hwde-pet-txt').value = lastPetDebug || 'No pet payload captured yet. Try opening the Pet Sanctuary in-game.';
             return;
