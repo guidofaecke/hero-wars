@@ -1,6 +1,6 @@
 # HWH Campaign Progress
 
-Install `campaign-progress.user.js` in Tampermonkey alongside HeroWarsHelper,
+Install [campaign-progress.user.js](campaign-progress.user.js) in Tampermonkey alongside HeroWarsHelper,
 save your campaign team in the game, and reload. Select **Campaign Progress**
 in HWH, then select one chapter.
 
@@ -29,3 +29,10 @@ restarting. Errors are reported, not retried.
 
 Do not run Soul Farm, other campaign automation, or manual campaign battles
 at the same time.
+
+With the [Azra companion](../menu/README.md), open the tool under **HWH > Azra**;
+without it, the button remains in the flat HWH menu.
+
+Regression suite: `node --test "My Overlay/campaign/campaign-progress.test.cjs"`
+
+[Installation](../../README.md#installation) | [All custom tools](../README.md)

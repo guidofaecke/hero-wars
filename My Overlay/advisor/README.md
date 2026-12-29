@@ -1,6 +1,6 @@
 # Live F2P Investment Advisor
 
-Install `HeroWars-Live-F2P-Advisor.user.js` alongside HeroWarsHelper and reload.
+Install [HeroWars-Live-F2P-Advisor.user.js](HeroWars-Live-F2P-Advisor.user.js) alongside HeroWarsHelper and reload.
 Select **F2P Advisor** in the HWH menu to open the panel. It is not displayed
 on startup, so it does not cover game controls. **Close** hides it completely;
 opening it again refreshes live data.
@@ -172,3 +172,25 @@ optimal build. It does not model enemy damage, pet skill levels, skill unlocks,
 aura positioning, or battle outcomes, and does not change assignments or
 override configured patron goals. Review conflicting goals before changing
 your team.
+
+## Menu, sharing, and troubleshooting
+
+With the [Azra companion](../menu/README.md), select **HWH > Azra > F2P Advisor**.
+Without it, the advisor remains in the flat HWH menu. HWH and the game library
+must finish loading before the button is available.
+
+Use **Copy output** for AI-assisted F2P planning; include your objective and
+remove account/player identifiers before sharing. The advisor's limited
+survival rules do not cover every hero/pet skill interaction. Always verify
+costs and requirements in-game rather than treating the guide as a spending
+queue.
+
+For empty advice, save a campaign team or configure `heroIds`, then Refresh.
+For clipboard failures, check browser clipboard permissions. For account/data
+errors, refresh after the correct account finishes loading; never replace
+unknown data with assumed zero values. The standalone overlays are optional
+and do not supply the advisor's live snapshot.
+
+Regression suite: `node --test "My Overlay/advisor/HeroWars-Live-F2P-Advisor.test.cjs"`
+
+[Installation](../../README.md#installation) | [All custom tools](../README.md)

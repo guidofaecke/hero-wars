@@ -1,6 +1,6 @@
 # HWH Dungeon Progress
 
-Install `dungeon-progress.user.js` in Tampermonkey alongside HeroWarsHelper.
+Install [dungeon-progress.user.js](dungeon-progress.user.js) in Tampermonkey alongside HeroWarsHelper.
 Save your dungeon hero team in the game, then select **Dungeon Progress** in
 the HWH menu and confirm.
 
@@ -16,7 +16,7 @@ Dead units are excluded using the latest dungeon state.
 
 The progress display shows the current server-reported `floorNumber`, plus
 battles won and checkpoints saved **during this run**. The server floor number
-has not yet been confirmed against the level displayed in the game.
+was confirmed against the dungeon level displayed in the game during use.
 
 Each available door is calculated using HWH. Predicted wins are preferred,
 then surviving team fraction, average health recovery, and remaining energy.
@@ -44,3 +44,10 @@ restarting.
 
 No prediction cards, healing items, revives, or emeralds are used. Do not run
 HWH's Titanite farmer or manually fight dungeon battles at the same time.
+
+With the [Azra companion](../menu/README.md), open the tool under **HWH > Azra**;
+without it, the button remains in the flat HWH menu.
+
+Regression suite: `node --test "My Overlay/dungeon/dungeon-progress.test.cjs"`
+
+[Installation](../../README.md#installation) | [All custom tools](../README.md)

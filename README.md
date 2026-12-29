@@ -35,7 +35,7 @@ with browser versions and extension settings.
 | Live F2P Investment Advisor | Read-only, account-specific next-step guide with hero promotions, artifact ranking, pet milestones, survival pet combinations, synergy checks, and **Copy output** | [Advisor guide](My%20Overlay/advisor/README.md) |
 | Dungeon Progress | Advances through hero, unrestricted titan, and elemental titan doors until stopped or no predicted winning team remains | [Dungeon guide](My%20Overlay/dungeon/README.md) |
 | Campaign Progress | Clears uncleared normal and Heroic battle missions within one selected chapter, using available energy and free attempts | [Campaign guide](My%20Overlay/campaign/README.md) |
-| Soul Farm | Hero soul-stone farming tool | [Userscript](My%20Overlay/hero/soul-farmer.user.js) |
+| Soul Farm | Hero soul-stone farming tool | [Hero tools guide](My%20Overlay/hero/README.md#soul-farm) |
 | Arena / Grand Arena Helper | Power-based opponent estimates and confirmed attacks | [Arena guide](My%20Overlay/arena/README.md) |
 
 The advisor opens only when selected in HWH. Its settings are saved separately
@@ -51,12 +51,13 @@ purchases, assigns pets, or starts battles.
 
 ## Standalone overlays
 
-Additional userscripts cover [heroes](My%20Overlay/hero/hero-overlay.user.js),
-[pets](My%20Overlay/pet/pet-overlay.user.js),
-[titans](My%20Overlay/titan/titan-overlay.user.js),
-[resources](My%20Overlay/resource/resource-overlay.user.js),
-[ascension](My%20Overlay/ascension/ascension.user.js), and
-[ascension inventory](My%20Overlay/ascension-inventory/ascension-inventory.user.js).
+Additional userscripts cover [heroes](My%20Overlay/hero/README.md),
+[pets](My%20Overlay/pet/README.md),
+[titans](My%20Overlay/titan/README.md),
+[resources](My%20Overlay/resource/README.md),
+[ascension](My%20Overlay/ascension/README.md), and
+[ascension inventory](My%20Overlay/ascension-inventory/README.md).
+Each guide links to its userscript and explains controls, data sources, and limits.
 
 ### Using overlay data with AI
 
@@ -85,7 +86,7 @@ Tests use Node.js's built-in test runner with mocked game APIs and DOM behavior;
 they do not replace live game verification. Run the advisor suite with:
 
 ```sh
-node --test "My Overlay/advisor/advisor.test.cjs"
+node --test "My Overlay/advisor/HeroWars-Live-F2P-Advisor.test.cjs"
 ```
 
 Other tool directories include their own `.test.cjs` suites.

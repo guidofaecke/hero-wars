@@ -1,6 +1,6 @@
 # HWH Grand Arena Helper
 
-Install `grand-arena-helper.user.js` in Tampermonkey alongside HeroWarsHelper,
+Install [grand-arena-helper.user.js](grand-arena-helper.user.js) in Tampermonkey alongside HeroWarsHelper,
 reload, and select **Grand Arena Helper** in the HWH menu.
 
 For each offered opponent it gives up their strongest team (using your five
@@ -21,10 +21,18 @@ Test: `node --test "My Overlay/arena/grand-arena-helper.test.cjs"`
 
 # HWH Arena Helper
 
-Install `arena-helper.user.js` the same way and select **Arena Helper**. It lists
+Install [arena-helper.user.js](arena-helper.user.js) the same way and select **Arena Helper**. It lists
 every offered opponent with an estimated win chance for your five strongest
 heroes and strongest pet, and attacks the best one only if you confirm. The
 same power-only estimate applies: no battle is simulated. Attacks use your saved
 Arena patronage and send no war flags.
 
 Test: `node --test "My Overlay/arena/arena-helper.test.cjs"`
+
+Both tools appear under **HWH > Azra** when the
+[menu companion](../menu/README.md) is installed, or in the flat HWH menu
+otherwise. Confirmed attacks are real game actions and use available attempts;
+estimates are not guaranteed wins. Do not run competing arena automation
+or manual attacks simultaneously. Check the game before retrying an error.
+
+[Installation](../../README.md#installation) | [All custom tools](../README.md)
