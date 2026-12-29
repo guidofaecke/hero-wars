@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HWH Grand Arena Helper
 // @namespace    HWH_GrandArenaHelper
-// @version      1.0.0
+// @version      1.0.1
 // @description  Pick a Grand Arena opponent, give up their strongest team and stack your heroes against the other two
 // @match        https://www.hero-wars.com/*
 // @match        https://www.hero-wars.cn/*
@@ -225,7 +225,7 @@
     const timer = setInterval(() => {
         if (typeof Caller === 'undefined' || typeof HWHFuncs === 'undefined') return;
         const sockets = document.querySelectorAll('.scriptMenu_conteiner .scriptMenu_btnSocket');
-        const socket = sockets[sockets.length - 1];
+        const socket = document.getElementById('hwh-azra-tools') || sockets[sockets.length - 1];
         if (!socket) return;
         clearInterval(timer);
         const row = document.createElement('div');

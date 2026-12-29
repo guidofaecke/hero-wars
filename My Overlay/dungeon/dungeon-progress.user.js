@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HWH Dungeon Progress
 // @namespace    HWH_DungeonProgress
-// @version      1.0.7
+// @version      1.0.8
 // @description  Advance dungeon floors automatically using the best predicted available battle
 // @match        https://www.hero-wars.com/*
 // @match        https://www.hero-wars.cn/*
@@ -317,7 +317,7 @@
     function injectIntoDOM() {
         const menu = document.querySelector('.scriptMenu_conteiner');
         const sockets = menu?.querySelectorAll('.scriptMenu_btnSocket');
-        const socket = sockets?.[sockets.length - 1];
+        const socket = document.getElementById('hwh-azra-tools') || sockets?.[sockets.length - 1];
         if (!socket) return false;
         let button = document.getElementById(BUTTON_ID);
         if (!button) {

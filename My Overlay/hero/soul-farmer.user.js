@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HWH Hero Soul Stone Farmer
 // @namespace    HWH_SoulFarmer
-// @version      1.4.1
+// @version      1.4.2
 // @description  Farm 3/3 Heroic campaign soul stone nodes for selected heroes based on available energy
 // @match        https://www.hero-wars.com/*
 // @match        https://www.hero-wars.cn/*
@@ -13,7 +13,7 @@
 // ==UserScript==
 // @name         HWH Hero Soul Stone Farmer
 // @namespace    HWH_SoulFarmer
-// @version      1.4.1
+// @version      1.4.2
 // @description  Farm 3/3 Heroic campaign soul stone nodes for selected heroes based on available energy
 // @match        *://*about:sanitized*
 // @match        *://*about:sanitized*
@@ -317,7 +317,7 @@
         const menu = document.querySelector('.scriptMenu_conteiner');
         if (!menu) return false;
         const sockets = menu.querySelectorAll('.scriptMenu_btnSocket');
-        const socket = sockets[sockets.length - 1];
+        const socket = document.getElementById('hwh-azra-tools') || sockets[sockets.length - 1];
         if (!socket) return false;
 
         let btn = document.getElementById('hwh-soul-farm-btn');
@@ -339,7 +339,7 @@
             btn.appendChild(plate);
             row.appendChild(btn);
         }
-        if (row.parentElement !== socket || socket.lastElementChild !== row) socket.appendChild(row);
+        if (row.parentElement !== socket) socket.appendChild(row);
         return true;
     }
 
