@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Hero Wars - Live F2P Investment Advisor
 // @namespace    http://tampermonkey.net
-// @version      0.1.7
+// @version      0.1.18
 // @description  Read-only live account advisor with editable account-specific investment goals
 // @match        https://www.hero-wars.com/*
 // @match        https://www.hero-wars.cn/*
@@ -18,15 +18,29 @@
         petGoals: {}, patronGoals: {}, titanLevelGap: 15, resourceReserves: []
     };
     const ARTIFACTS = ['weapon', 'book', 'ring'];
+    const HERO_COLORS = [
+        'White', 'Green', 'Green+1', 'Blue', 'Blue+1', 'Blue+2',
+        'Violet', 'Violet+1', 'Violet+2', 'Violet+3',
+        'Orange', 'Orange+1', 'Orange+2', 'Orange+3', 'Orange+4',
+        'Red', 'Red+1', 'Red+2'
+    ];
     const PET_NAMES = {
         6000: 'Fenris', 6001: 'Oliver', 6002: 'Merlin', 6003: 'Mara', 6004: 'Cain',
         6005: 'Albus', 6006: 'Axel', 6007: 'Biscuit', 6008: 'Khorus', 6009: 'Vex',
         6011: 'Robin'
     };
-    const ROLE_WEIGHTS = { 66: 1.5, 73: 1.4, 2: 1.3, 4: 1.3 };
+    const ROLE_WEIGHTS = {
+        warrior: 1.45, marksman: 1.45, mage: 1.45,
+        tank: 1.3, control: 1.1, support: 1.1, healer: 0.95
+    };
     const DORIAN_WEIGHTS = { weapon: 1, book: 0.5, ring: 0 };
+    // Conservative primary-damage rules, not a complete skill/role classification.
+    const DAMAGE_RULES = {
+        2: 'physical', 37: 'physical', 73: 'physical',
+        13: 'magic', 66: 'magic'
+    };
     const BUTTON_ID = 'hwh-f2p-advisor-btn';
-    let box, body, status, editor, settingsPanel, saveButton;
+    let box, body, status, editor, settingsPanel, saveButton, copyButton;
     let snapshot = null, settings = null, accountKey = null, busy = false;
 
     function record(value, label) {
@@ -121,19 +135,246 @@
         }));
     }
 
+    function artifactRole(id, data = typeof lib === 'undefined' ? {} : lib.data) {
+        const definition = data?.hero?.[id];
+        const extended = definition?.roleExtended;
+        const metadata = [
+            ...(Array.isArray(extended) ? extended : [extended]),
+            definition?.role, definition?.type, definition?.class
+        ];
+        const roles = metadata.filter((value) => typeof value === 'string')
+            .flatMap((value) => value.toLowerCase().trim().split(/[_\s-]+/))
+            .map((value) => ['fighter', 'damager', 'assassin'].includes(value) ? 'warrior' : value);
+        // A healer/mage remains a healer; a tank/support remains a tank.
+        const role = roles.includes('healer') ? 'healer' : roles.includes('tank') ? 'tank'
+            : roles.find((value) => ['warrior', 'marksman', 'mage'].includes(value))
+                ?? roles.find((value) => ['control', 'support'].includes(value));
+        if (role) return { weight: ROLE_WEIGHTS[role], reason: `Library class ${role}.` };
+        if (Number(id) === 73) {
+            return { weight: 1.45, reason: 'Adam fighter fallback weight 1.45; library class unavailable or unrecognized.' };
+        }
+        const mainStat = typeof definition?.mainStat === 'string' ? definition.mainStat.toLowerCase().trim() : '';
+        if (['agility', 'strength', 'intelligence'].includes(mainStat)) {
+            const weight = mainStat === 'strength' ? 1.3 : 1.45;
+            return { weight, reason: `Primary-stat fallback (${mainStat}) weight ${weight}; heuristic, not a verified class.` };
+        }
+        return { weight: 1, reason: 'Library class and primary-stat fallback unavailable; neutral weight 1, no role inferred from positioning.' };
+    }
+
+    function petLoyalty(definition) {
+        if (!definition || typeof definition !== 'object') return null;
+        const skill = definition.loyaltySkill;
+        if (skill === true || typeof skill === 'number' && Number.isInteger(skill) && skill > 0 ||
+            typeof skill === 'string' && skill.trim() !== '' && skill !== '0' ||
+            skill && typeof skill === 'object' && !Array.isArray(skill) && Object.keys(skill).length > 0) {
+            return true;
+        }
+        if (skill === false || skill === null || skill === 0) return false;
+        return null;
+    }
+
+    function heroPromotions(state, data = typeof lib === 'undefined' ? {} : lib.data) {
+        const ids = [...new Set(teamMembers(state.teams?.mission).filter((id) => id > 0 && id < 4000))];
+        const colors = ids.map((id) => numeric(state.heroes?.[id]?.color))
+            .filter((color) => Number.isInteger(color) && color > 0);
+        const maxTeamColor = colors.length ? Math.max(...colors) : null;
+        const warnings = [], promotions = [];
+        const rankName = (color) => HERO_COLORS[color - 1] ?? `Rank ${color}`;
+        for (const id of ids) {
+            const hero = state.heroes?.[id];
+            if (!hero) continue;
+            const color = numeric(hero.color);
+            const definitions = data?.hero?.[id]?.color;
+            const ranks = definitions && typeof definitions === 'object'
+                ? Object.keys(definitions).map(Number).filter((rank) => Number.isInteger(rank) && rank > 0)
+                : [];
+            if (!Number.isInteger(color) || color < 1 || !ranks.includes(color)) {
+                warnings.push({ tag: 'DATA UNAVAILABLE', text: `${name('Hero', id)}: promotion rank or library color definitions unavailable.` });
+                continue;
+            }
+            const maxColor = Math.max(...ranks);
+            if (color >= maxColor) continue;
+            if (!ranks.includes(color + 1)) {
+                warnings.push({ tag: 'DATA UNAVAILABLE', text: `${name('Hero', id)}: next promotion rank is missing from the library.` });
+                continue;
+            }
+            const slots = hero.slots ?? hero.items ?? hero.equip ?? hero.equipment;
+            const filledSlots = slots && typeof slots === 'object'
+                ? Math.min(6, Object.values(slots).filter((value) => Boolean(value) && value !== '0').length)
+                : null;
+            const readiness = filledSlots === 6 ? 2 : filledSlots >= 4 ? 1 : 0;
+            const role = artifactRole(id, data);
+            const weight = id === 29 && filledSlots !== 6 ? 0.5 : role.weight;
+            const progress = filledSlots === null ? 'gear progress unknown' : `${filledSlots}/6 items equipped`;
+            promotions.push({
+                tag: 'HERO PROMOTION', readiness, weight,
+                title: `Promote ${name('Hero', id)} from ${rankName(color)} to ${rankName(color + 1)} (${progress}).`,
+                text: `${name('Hero', id)}: ${rankName(color)} to ${rankName(color + 1)}, ${progress}. ` +
+                    (filledSlots === 6 ? 'All gear is equipped; review immediate promotion without obtaining more gear. Verify any game requirements or costs.'
+                        : 'Review the remaining gear requirements and costs before investing.') +
+                    (color < maxTeamColor ? ` Below the squad's highest rank (${rankName(maxTeamColor)}).` : '') +
+                    ` Promotion role weight ${weight}. ` +
+                    (id === 29 && filledSlots !== 6 ? 'Dorian aura support: gear investment is deferred behind other roles.' : role.reason)
+            });
+        }
+        promotions.sort((a, b) => b.readiness - a.readiness || b.weight - a.weight);
+        return [...warnings, ...promotions];
+    }
+
+    function petCombination(state, data = typeof lib === 'undefined' ? {} : lib.data) {
+        const ids = [...new Set(teamMembers(state.teams?.mission).filter((id) => id > 0 && id < 4000))];
+        if (!ids.length || ids.length > 5 || !state.pets) {
+            return ['Pet combination unavailable: requires a saved team of up to five heroes and a live pet roster.'];
+        }
+        const pets = Object.values(state.pets).filter((pet) =>
+            numeric(pet.color) >= 7 && Array.isArray(data?.pet?.[pet.id]?.favorHeroes));
+        const candidates = ids.map((id) => pets.filter((pet) =>
+            data.pet[pet.id].favorHeroes.map(Number).includes(id)).map((pet) => {
+            const stats = data.pet[pet.id].favorStats;
+            let fit = 0;
+            const reasons = [];
+            for (const bonus of Array.isArray(stats) ? stats : []) {
+                const stat = bonus.stat;
+                let value = ['hp', 'health', 'armor', 'magicDefense', 'magicResist'].includes(stat) ? 12 : 0;
+                if (id === 4 && ['hp', 'health', 'armor'].includes(stat)) value += 16;
+                if (id === 29 && stat === 'armor') value += 10;
+                if (DAMAGE_RULES[id] === 'magic' && ['magicPower', 'magicAttack', 'magicPenetration'].includes(stat)) value += 10;
+                if (DAMAGE_RULES[id] === 'physical' && ['physicalAttack', 'armorPenetration'].includes(stat)) value += 10;
+                if (id === 73 && stat === 'dodge') value += 20;
+                if (value > 0) reasons.push(stat);
+                fit += value;
+            }
+            // Readiness is a tie-break sized contribution, not measured stat gain.
+            const readiness = Math.min(numeric(pet.level) ?? 0, 130) / 130 +
+                Math.min(numeric(pet.power) ?? 0, 100000) / 100000;
+            return { heroId: id, petId: pet.id, score: fit + readiness, reasons };
+        }));
+        let best = { count: -1, score: -1, assignments: [] };
+        function search(index, used, assignments, score) {
+            if (index === ids.length) {
+                if (assignments.length > best.count || assignments.length === best.count && score > best.score) {
+                    best = { count: assignments.length, score, assignments: [...assignments] };
+                }
+                return;
+            }
+            for (const candidate of candidates[index]) {
+                if (used.has(candidate.petId)) continue;
+                used.add(candidate.petId);
+                assignments.push(candidate);
+                search(index + 1, used, assignments, score + candidate.score);
+                assignments.pop();
+                used.delete(candidate.petId);
+            }
+            search(index + 1, used, assignments, score);
+        }
+        search(0, new Set(), [], 0);
+        const result = ['Campaign survival combination: best unique patron assignment under the current stat-fit rules, using owned Violet-or-higher pets only. This is not a battle simulation; skill strength, aura range, and enemy damage are not modeled.'];
+        for (const id of ids) {
+            const chosen = best.assignments.find((assignment) => assignment.heroId === id);
+            const current = state.favors?.mission?.[id];
+            result.push(chosen
+                ? `${name('Hero', id)} -> ${name('Pet', chosen.petId)}. ${
+                    chosen.reasons.length ? `Relevant library stats: ${chosen.reasons.join(', ')}.` : 'Eligibility/readiness only; no known stat-fit bonus.'
+                } ${Number(current) === chosen.petId ? 'Keep current patron.' : `Suggested change from ${current ? name('Pet', current) : 'no known patron'}.`}`
+                : `${name('Hero', id)}: no unique ready patron could be assigned. Lower-color pets were not evaluated as equivalent to Violet pets.`);
+        }
+        const activeRules = { 6006: 100, 6001: 80, 6008: 70 };
+        const active = Object.values(state.pets).filter((pet) => numeric(pet.color) >= 7 &&
+            Number(data?.pet?.[pet.id]?.isPlayable) === 1 && activeRules[pet.id])
+            .sort((a, b) => activeRules[b.id] - activeRules[a.id] ||
+                (numeric(b.power) ?? 0) - (numeric(a.power) ?? 0))[0];
+        result.push(active
+            ? `Active team pet: ${name('Pet', active.id)}. ${
+                active.id === 6006 ? 'Survival rule favors team damage spreading.' :
+                    active.id === 6001 ? 'Fallback survival rule favors healing support.' : 'Fallback survival rule favors protection against control.'
+            } Active pet selection is separate from unique patron assignments; the same pet may serve both roles.`
+            : 'Active team pet: no owned Violet-ready playable pet matches the current survival rules (Axel, Oliver, Khorus). Keep your current choice and review manually.');
+        return result;
+    }
+
+    function teamImpact(state, data = typeof lib === 'undefined' ? {} : lib.data) {
+        const ids = [...new Set(teamMembers(state.teams?.mission).filter((id) => id > 0 && id < 4000))];
+        const items = [];
+        const add = (text) => items.push({ tag: 'TEAM IMPACT', text });
+        if (!ids.length) {
+            add('No saved campaign team: team-impact checks are unavailable.');
+            return items;
+        }
+        const physical = ids.filter((id) => DAMAGE_RULES[id] === 'physical');
+        const magic = ids.filter((id) => DAMAGE_RULES[id] === 'magic');
+        const unknown = ids.filter((id) => !DAMAGE_RULES[id]);
+        add(`Saved campaign team: ${ids.map((id) => name('Hero', id)).join(', ')}. ` +
+            `Known primary-damage rules: ${physical.length} physical, ${magic.length} magic. ` +
+            'Basic attacks and hybrid skills are not fully modeled; these counts are not damage shares.');
+        if (unknown.length) add(`Damage profile not classified: ${unknown.map((id) => name('Hero', id)).join(', ')}. No automatic damage-synergy score is assigned.`);
+        if (ids.includes(29)) {
+            add(`Dorian's weapon buffs team Physical Attack. Known physical-primary allies: ${
+                physical.length ? physical.map((id) => name('Hero', id)).join(', ') : 'none classified'
+            }. Magic-primary heroes may still benefit through basic attacks or other skills. ` +
+                'His Initiation aura depends on nearby positioning and skill level, not Ring level; saved team IDs do not verify who stands in range.');
+        }
+        if (physical.length && magic.length) add('This team has known physical and magic damage sources. A single attack-type buff does not scale both equally; check the actual skills before prioritizing a shared buff.');
+        for (const id of ids) {
+            const weaponId = data?.hero?.[id]?.artifacts?.[0];
+            const definition = weaponId == null ? null : data?.artifact?.id?.[weaponId];
+            if (!definition) {
+                add(`${name('Hero', id)}: weapon artifact library data unavailable; no additional buff effect inferred.`);
+                continue;
+            }
+        }
+        const favors = state.favors?.mission;
+        if (!favors || typeof favors !== 'object') {
+            add('Saved campaign patronage unavailable; compatibility and shared-pet checks cannot be evaluated.');
+            return items;
+        }
+        const assigned = new Map();
+        for (const id of ids) {
+            const petId = Number(favors[id]);
+            if (!petId) continue;
+            if (!assigned.has(petId)) assigned.set(petId, []);
+            assigned.get(petId).push(id);
+            const eligible = data?.pet?.[petId]?.favorHeroes;
+            if (!Array.isArray(eligible)) {
+                add(`${name('Hero', id)} / ${name('Pet', petId)}: library eligibility unknown.`);
+            } else if (!eligible.map(Number).includes(id)) {
+                add(`${name('Hero', id)} / ${name('Pet', petId)}: saved assignment is incompatible with the library; review it in the game.`);
+            }
+        }
+        for (const [petId, heroes] of assigned) {
+            if (heroes.length > 1) add(`${name('Pet', petId)} is listed for multiple team heroes (${heroes.map((id) => name('Hero', id)).join(', ')}); verify the saved assignments.`);
+        }
+        const desired = new Map();
+        for (const id of ids) {
+            const petId = state.goals?.patronGoals?.[id];
+            if (!petId) continue;
+            if (!desired.has(petId)) desired.set(petId, []);
+            desired.get(petId).push(id);
+        }
+        for (const [petId, heroes] of desired) {
+            if (heroes.length > 1) add(`Patron goal conflict: ${name('Pet', petId)} is requested for ${heroes.map((id) => name('Hero', id)).join(', ')}. Choose one assignment before investing.`);
+        }
+        return items;
+    }
+
     function generateRecommendations(state, goals) {
         const recs = [];
         const artifactRecs = [];
         const add = (tag, text) => recs.push({ tag, text });
         for (const error of state.errors) add('DATA UNAVAILABLE', error);
+        recs.push(...heroPromotions(state));
         const selected = goals.heroIds.length ? goals.heroIds : teamMembers(state.teams?.mission)
             .filter((id) => id > 0 && id < 4000);
+        const selectedArtifacts = new Map(selected.map((id) => [id, artifacts(state.heroes?.[id]?.artifacts)]));
+        const selectedLevels = [...selectedArtifacts.values()].flatMap((slots) =>
+            (slots ?? []).filter((slot) => slot.level !== null).map((slot) => slot.level));
+        const referenceLevel = goals.artifactTarget ??
+            (selectedLevels.length ? Math.max(...selectedLevels) + 1 : 1);
         if (!selected.length) add('SETUP', 'Save a campaign team or enter heroIds in Settings.');
         const patrons = state.favors?.mission;
         const usefulPets = new Set(teamMembers(state.teams?.mission).filter((id) => id >= 6000));
         if (state.teams?.mission?.pet) usefulPets.add(Number(state.teams.mission.pet));
         if (patrons && typeof patrons === 'object') {
-            for (const id of selected) if (patrons[id]) usefulPets.add(Number(patrons[id]));
+            for (const petId of Object.values(patrons)) if (petId) usefulPets.add(Number(petId));
         }
         for (const id of selected) {
             const hero = state.heroes?.[id];
@@ -145,7 +386,7 @@
             if (level !== null && teamLevel !== null && level < teamLevel) {
                 add('LEVEL', `${name('Hero', id)} is level ${level}, below account level ${teamLevel}. Consider experience for this focus hero.`);
             }
-            const slots = artifacts(hero.artifacts);
+            const slots = selectedArtifacts.get(id);
             if (!slots || slots.some((slot) => slot.level === null)) {
                 add('DATA UNAVAILABLE', `${name('Hero', id)} artifact levels are incomplete; no zero levels were assumed.`);
             } else {
@@ -164,12 +405,20 @@
                     : [...slots].sort((a, b) => a.level - b.level)
                         .find((item) => goals.artifactTarget === null || item.level < goals.artifactTarget);
                 if (chosen) {
-                    const weight = id === 29 ? DORIAN_WEIGHTS[chosen.slot] : ROLE_WEIGHTS[id] ?? 1;
-                    const gap = Math.max(1, (target ?? Math.max(...slots.map((item) => item.level)) + 1) - chosen.level);
+                    const role = artifactRole(id);
+                    if (id === 13) {
+                        role.weight = level === null ? 1 : level >= 100 ? 1.45 : 1.15;
+                        role.reason = level === null
+                            ? 'Orion level unavailable; breakpoint weight is unknown, using neutral weight 1.'
+                            : `Orion level ${level}: configured level-100 breakpoint weight ${role.weight}; Full Charge skill level is not verified.`;
+                    }
+                    const weight = id === 29 ? DORIAN_WEIGHTS[chosen.slot] : role.weight;
+                    const gap = Math.max(1, referenceLevel - chosen.level);
+                    const starMultiplier = 1 + (chosen.stars ?? 0) * 0.05;
                     artifactRecs.push({
                         tag: id === 29 ? 'ARTIFACT RULE' : order ? 'ARTIFACT GOAL' : 'ARTIFACT HEURISTIC',
                         deferredBook: id === 29 && chosen.slot === 'book',
-                        score: gap * weight,
+                        score: gap * weight * starMultiplier,
                         text: `${name('Hero', id)}: ${chosen.slot} level ${chosen.level}${target === null ? '' : ` / target ${target}`}. ` +
                             (id === 29
                                 ? chosen.slot === 'weapon'
@@ -178,7 +427,11 @@
                                         'Initiation aura utility depends on skill level, not ring investment.'
                                     : 'Tome of Arcane Knowledge: Health and Magic Attack. Conditional spare-scroll upgrade behind carries and tanks; ring excluded. Above-reserve scroll inventory is not proof these are the correct upgrade materials.'
                                 : order ? 'First unfinished slot in your priority order.'
-                                    : `Lowest artifact level, weighted ${weight} for investment ranking; not a verified optimal build.`)
+                                    : `Lowest artifact level, weighted ${weight} for investment ranking; not a verified optimal build.`) +
+                            (id === 29 ? '' : ` ${role.reason}`) +
+                            ` Score ${gap * weight * starMultiplier}: gap ${gap} to reference level ${referenceLevel} ` +
+                            `x role weight ${weight} x star multiplier ${starMultiplier}. ` +
+                            'Efficiency heuristic, not measured stat gain per material.'
                     });
                 }
             }
@@ -209,10 +462,14 @@
                 continue;
             }
             const color = numeric(pet.color);
-            const target = goals.petGoals[id] ?? 7; // Violet is color 7, not rank 3.
+            const loyalty = petLoyalty(typeof lib === 'undefined' ? null : lib.data?.pet?.[id]);
+            const target = goals.petGoals[id] ?? (loyalty === true ? 9 : 7);
+            const rank = target === 7 ? ' (Violet)' : target === 9 ? ' (Violet+2)' : '';
             if (color === null) add('DATA UNAVAILABLE', `${name('Pet', id)} color is unknown.`);
-            else if (color < target) add('PET GOAL', `${name('Pet', id)}: color ${color} / target ${target}${target === 7 ? ' (Violet)' : ''}. ` +
-                (goals.petGoals[id] == null ? 'Automatic milestone for a pet used by your campaign team; verify skill requirements before investing.' : 'Your configured goal.'));
+            else if (color < target) add('PET GOAL', `${name('Pet', id)}: color ${color} / target ${target}${rank}. ` +
+                (goals.petGoals[id] != null ? 'Your configured goal.'
+                    : loyalty === true ? 'Library Loyalty Skill descriptor: automatic Violet+2 milestone; verify skill requirements before investing.'
+                        : 'Automatic Violet patronage-skill milestone for a pet used by your campaign team; verify skill requirements before investing.'));
         }
         const titanIds = goals.titanIds.length ? goals.titanIds : Object.values(state.titans ?? {})
             .sort((a, b) => (numeric(b.power) ?? 0) - (numeric(a.power) ?? 0)).slice(0, 5).map((unit) => unit.id);
@@ -222,7 +479,12 @@
             const level = numeric(state.titans?.[id]?.level);
             if (level === null) add('DATA UNAVAILABLE', `${name('Titan', id)} level is missing or unit is not owned.`);
             else if (middle - level >= goals.titanLevelGap) add('TITAN HEURISTIC',
-                `${name('Titan', id)} is level ${level}, ${middle - level} below the focus group's median ${middle}. Review its role before catch-up spending; equal levels are not always optimal.`);
+                `${name('Titan', id)} is level ${level}, ${middle - level} below the focus group's median ${middle}. ` +
+                'Prioritize Seals for universal Health/Attack across all rooms ahead of elemental Crowns. ' +
+                (id === 4003 || id === 4043
+                    ? 'Especially relevant to this titan: Physical Attack scales its healing/AoE. '
+                    : 'Especially relevant to Physical-Attack-scaling healers/AoE such as Hyperion and Solaris. ') +
+                'Review actual upgrade costs and role before catch-up spending; equal levels are not always optimal.');
         }
         for (const { bucket, id, keep } of goals.resourceReserves) {
             const amount = numeric(state.inventory?.[bucket]?.[id]);
@@ -231,6 +493,8 @@
                 (amount <= keep ? 'At/below your reserve; hold spending.' : `${amount - keep} above reserve; this is not an instruction to spend or a verified event recommendation.`));
         }
         if (!recs.length) add('STATUS', 'No configured gaps detected in the available data. This is not proof that your build is optimal.');
+        recs.push(...teamImpact({ ...state, goals }));
+        recs.push(...petCombination(state).map((text) => ({ tag: 'PET COMBINATION', text })));
         return recs;
     }
 
@@ -277,6 +541,9 @@
     }
 
     function guideStep(item) {
+        if (item.tag === 'HERO PROMOTION') {
+            return { title: item.title, action: item.text, reason: null };
+        }
         const artifact = /^(.+?): (weapon|book|ring) level ([\d.]+)(?: \/ target ([\d.]+))?\./.exec(item.text);
         if (item.tag.startsWith('ARTIFACT') && artifact) {
             return {
@@ -285,10 +552,10 @@
                 reason: item.text
             };
         }
-        const pet = /^(.+?): color ([\d.]+) \/ target ([\d.]+)(?: \(Violet\))?\./.exec(item.text);
+        const pet = /^(.+?): color ([\d.]+) \/ target ([\d.]+)(?: \(Violet(?:\+2)?\))?\./.exec(item.text);
         if (item.tag === 'PET GOAL' && pet) {
             return {
-                title: `Plan ${pet[1]}'s promotion (color ${pet[2]} to ${pet[3]}${pet[3] === '7' ? ', Violet' : ''}).`,
+                title: `Plan ${pet[1]}'s promotion (color ${pet[2]} to ${pet[3]}${pet[3] === '7' ? ', Violet' : pet[3] === '9' ? ', Violet+2' : ''}).`,
                 action: 'Check required gems, pet level, and skill requirements in the game. Reserve the required resources before investing.',
                 reason: item.text
             };
@@ -310,6 +577,7 @@
 
     function render() {
         body.replaceChildren();
+        copyButton.disabled = true;
         if (!snapshot || !settings) return;
         const count = (roster) => roster === null ? 'unavailable' : Object.keys(roster).length;
         node('p', `Account ${snapshot.user.id} | ${count(snapshot.heroes)} heroes, ` +
@@ -322,7 +590,7 @@
             node('p', `Data warning: ${warning.text}`, body);
         }
         const list = node('ol', null, body);
-        for (const item of recommendations.filter((entry) => entry.tag !== 'DATA UNAVAILABLE')) {
+        for (const item of recommendations.filter((entry) => !['DATA UNAVAILABLE', 'TEAM IMPACT', 'PET COMBINATION'].includes(entry.tag))) {
             const step = guideStep(item);
             const row = node('li', null, list);
             row.style.marginBottom = '12px';
@@ -334,13 +602,48 @@
                 node('p', step.reason, explanation);
             }
         }
-        node('p', 'Artifact reviews use weighted level gaps; pet and other reviews follow by category, not a cross-resource ROI ranking. Dorian: weapon first, spare-scroll book last, no ring. Read-only: no purchases, spending, or event detection.', body);
+        node('h3', 'Suggested campaign-survival pet combination', body);
+        for (const item of recommendations.filter((entry) => entry.tag === 'PET COMBINATION')) {
+            node('p', item.text, body);
+        }
+        node('h3', 'Team impact and synergy checks', body);
+        node('p', 'Separate rule-based review of the saved campaign team; does not alter artifact scores or simulate battles.', body);
+        for (const item of recommendations.filter((entry) => entry.tag === 'TEAM IMPACT')) {
+            node('p', item.text, body);
+        }
+        node('p', 'Artifact reviews use team-benchmark level gaps, role weights, and star multipliers; pet and other reviews follow by category, not a measured stat-per-material or cross-resource ROI ranking. Dorian: weapon first, spare-scroll book last, no ring. Read-only: no purchases, spending, or event detection.', body);
+        copyButton.disabled = false;
+    }
+
+    function outputText(element) {
+        const children = Array.from(element.children);
+        if (!children.length) return element.textContent || '';
+        if (element.tagName === 'OL') {
+            return children.map((child, index) => `${index + 1}. ${outputText(child)}`).join('\n\n');
+        }
+        return children.map(outputText).filter(Boolean)
+            .join(element.tagName === 'LI' || element.tagName === 'DETAILS' ? '\n' : '\n\n');
+    }
+
+    async function copyOutput() {
+        if (copyButton.disabled) return;
+        try {
+            if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+                throw new Error('Clipboard access is unavailable in this browser.');
+            }
+            await navigator.clipboard.writeText(outputText(body));
+            status.textContent = 'Output copied to clipboard.';
+        } catch (error) {
+            console.error('[F2P Advisor]', error);
+            status.textContent = `Copy failed: ${error?.message || String(error)}`;
+        }
     }
 
     async function refresh() {
         if (busy) return;
         busy = true;
         saveButton.disabled = true;
+        copyButton.disabled = true;
         snapshot = null;
         settings = null;
         accountKey = null;
@@ -374,12 +677,15 @@
         box.style.cssText = 'position:fixed;top:10%;left:50%;transform:translateX(-50%);width:520px;max-width:90vw;max-height:80vh;overflow:auto;background:#111827;color:#f3f4f6;border:1px solid #475569;border-radius:8px;padding:10px;font:12px system-ui;z-index:2147483647;';
         node('strong', 'Live F2P Advisor ', box);
         node('button', 'Refresh', box).onclick = () => { void refresh(); };
+        copyButton = node('button', 'Copy output', box);
+        copyButton.disabled = true;
+        copyButton.onclick = copyOutput;
         node('button', 'Settings', box).onclick = () => { settingsPanel.hidden = !settingsPanel.hidden; };
         node('button', 'Close', box).onclick = () => { box.hidden = true; };
         status = node('p', 'Waiting for HeroWarsHelper...', box);
         settingsPanel = node('div', null, box);
         settingsPanel.hidden = true;
-        node('p', 'JSON goals: empty heroIds follows campaign team; empty titanIds uses top five by power. artifactOrders maps hero IDs to weapon/book/ring priority. petGoals maps pet IDs to colors 1-10 (Violet=7). patronGoals maps hero IDs to pet IDs. resourceReserves: [{"bucket":"consumable","id":ITEM_ID,"keep":AMOUNT}]. Use IDs from your stats overlays. Refresh reloads saved goals and replaces unsaved edits.', settingsPanel);
+        node('p', 'JSON goals: empty heroIds follows campaign team; empty titanIds uses top five by power. artifactOrders maps hero IDs to weapon/book/ring priority. petGoals maps pet IDs to colors 1-10 (Violet=7, Violet+2=9); explicit goals override automatic milestones. Pets with explicit library loyaltySkill descriptors default to 9; others default to 7 without a Loyalty metadata warning. patronGoals maps hero IDs to pet IDs. resourceReserves: [{"bucket":"consumable","id":ITEM_ID,"keep":AMOUNT}]. Use IDs from your stats overlays. Refresh reloads saved goals and replaces unsaved edits.', settingsPanel);
         editor = node('textarea', null, settingsPanel);
         editor.setAttribute('aria-label', 'Account-specific advisor settings JSON');
         editor.style.cssText = 'width:100%;box-sizing:border-box;height:180px;background:#020617;color:#eee;';

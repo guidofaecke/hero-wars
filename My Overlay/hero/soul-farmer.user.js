@@ -10,18 +10,6 @@
 // @grant        none
 // ==/UserScript==
 
-// ==UserScript==
-// @name         HWH Hero Soul Stone Farmer
-// @namespace    HWH_SoulFarmer
-// @version      1.4.2
-// @description  Farm 3/3 Heroic campaign soul stone nodes for selected heroes based on available energy
-// @match        *://*about:sanitized*
-// @match        *://*about:sanitized*
-// @match        *://*about:sanitized*
-// @run-at       document-start
-// @grant        none
-// ==/UserScript==
-
 (function () {
     'use strict';
 

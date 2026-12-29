@@ -1,1 +1,81 @@
-# hero-wars
+# Hero Wars Tampermonkey Scripts
+
+Personal userscripts for **Hero Wars: Dominion Era**, including custom
+HeroWarsHelper (HWH) tools and account-stat overlays. Custom scripts live in
+[`My Overlay`](My%20Overlay/); numbered userscripts are retained as exported
+reference scripts.
+
+## Installation
+
+1. Install Tampermonkey and HeroWarsHelper.
+2. Import the desired `.user.js` files from `My Overlay` into Tampermonkey.
+3. Optionally install the **Azra submenu** companion and update its six
+   supported tools to group their HWH buttons.
+4. Reload the game. Save the relevant campaign or dungeon team before using
+   tools that depend on it.
+
+Install only scripts you intend to use. The standalone stats overlays are
+not required by the F2P Advisor.
+
+## HWH tools
+
+| Tool | Purpose | Documentation |
+| --- | --- | --- |
+| Azra submenu | Groups Soul Farm, Dungeon Progress, Campaign Progress, Arena Helper, Grand Arena Helper, and F2P Advisor | [Menu guide](My%20Overlay/menu/README.md) |
+| Live F2P Investment Advisor | Read-only, account-specific next-step guide with hero promotions, artifact ranking, pet milestones, survival pet combinations, synergy checks, and **Copy output** | [Advisor guide](My%20Overlay/advisor/README.md) |
+| Dungeon Progress | Advances through hero, unrestricted titan, and elemental titan doors until stopped or no predicted winning team remains | [Dungeon guide](My%20Overlay/dungeon/README.md) |
+| Campaign Progress | Clears uncleared normal and Heroic battle missions within one selected chapter, using available energy and free attempts | [Campaign guide](My%20Overlay/campaign/README.md) |
+| Soul Farm | Hero soul-stone farming tool | [Userscript](My%20Overlay/hero/soul-farmer.user.js) |
+| Arena / Grand Arena Helper | Power-based opponent estimates and confirmed attacks | [Arena guide](My%20Overlay/arena/README.md) |
+
+The advisor opens only when selected in HWH. Its settings are saved separately
+for each server/account. Artifact scores use a shared selected-team level
+benchmark, dynamic class weights, and star multipliers without a fixed level
+cap. Promotion hints review the active squad's color ranks and equipped gear.
+Pet milestones default to Violet (7), or Violet+2 (9) when an explicit library
+Loyalty Skill descriptor is available; manual goals override these defaults.
+
+Recommendations are **heuristics**, not verified optimal builds, affordability
+calculations, or measured stat-per-material returns. The advisor never spends,
+purchases, assigns pets, or starts battles.
+
+## Standalone overlays
+
+Additional userscripts cover [heroes](My%20Overlay/hero/hero-overlay.user.js),
+[pets](My%20Overlay/pet/pet-overlay.user.js),
+[titans](My%20Overlay/titan/titan-overlay.user.js),
+[resources](My%20Overlay/resource/resource-overlay.user.js),
+[ascension](My%20Overlay/ascension/ascension.user.js), and
+[ascension inventory](My%20Overlay/ascension-inventory/ascension-inventory.user.js).
+
+### Using overlay data with AI
+
+The overlays are useful for sharing current account stats with an AI assistant
+to review team builds, compare upgrade priorities, or troubleshoot recommendations.
+Copy and paste the relevant overlay output, or use the advisor's **Copy output**
+button, and describe your goal so the assistant can reason from your actual
+roster rather than generic examples.
+
+Review the output before sharing and remove account/player IDs or other
+information you do not want to disclose. AI advice can misinterpret game
+mechanics or become outdated; verify costs, unlock requirements, and suggested
+changes in the game before investing.
+
+## Automation precautions
+
+Progress tools perform real game actions. Predictions do not guarantee wins,
+and a started battle may consume energy or remain active after a stop/error.
+Read each tool's guide before running it, and inspect the game before restarting
+after an error. Do not run competing automation or manual battles in the same
+game mode simultaneously.
+
+## Regression tests
+
+Tests use Node.js's built-in test runner with mocked game APIs and DOM behavior;
+they do not replace live game verification. Run the advisor suite with:
+
+```sh
+node --test "My Overlay/advisor/advisor.test.cjs"
+```
+
+Other tool directories include their own `.test.cjs` suites.
