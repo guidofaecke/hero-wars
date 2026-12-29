@@ -5,6 +5,11 @@ HeroWarsHelper (HWH) tools and account-stat overlays. Custom scripts live in
 [`My Overlay`](My%20Overlay/); numbered userscripts are retained as exported
 reference scripts.
 
+These tools are primarily intended for **free-to-play (F2P) players**, helping
+prioritize limited resources and reduce repetitive clicking without relying on
+paid upgrades. They can also be used on other accounts; recommendations are
+based on the current roster and configured goals.
+
 ## Installation
 
 1. Install Tampermonkey and HeroWarsHelper.
