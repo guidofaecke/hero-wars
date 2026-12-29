@@ -22,3 +22,7 @@ AI-sharing precautions, and automation safety.
 The Azra companion groups only its six supported HWH tools; standalone stats
 overlays keep their own controls. Numbered exports outside this directory
 are references and are not covered by these custom-tool guides.
+
+Every custom userscript has a basename-matched `.test.cjs` suite. Individual
+commands are in each guide; the [root regression guide](../README.md#regression-tests)
+includes the command to run all suites. Tests use mocks, not live battles.

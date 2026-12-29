@@ -21,4 +21,8 @@ Pair it with the [Ascension Inventory Overlay](../ascension-inventory/README.md)
 to review held materials. Recheck selection and wait for fresh responses after
 switching accounts. No ascension nodes are purchased or activated.
 
+Regression tests: `node --test "My Overlay/ascension/ascension.test.cjs"` from
+the repository root. Covers node joins, unlocked stat totals, remaining rank
+costs, unresolved definitions, and role-perk localization.
+
 [Back to all tools](../README.md)

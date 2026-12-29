@@ -44,4 +44,16 @@ dedicated mid-run Stop button in this tool.
 Do not run Campaign Progress, other campaign automation, or manual campaign
 battles simultaneously.
 
+## Regression tests
+
+From the repository root:
+
+```sh
+node --test "My Overlay/hero/hero-overlay.test.cjs" "My Overlay/hero/soul-farmer.test.cjs"
+```
+
+Tests cover glyph thresholds, record sections, account-response filtering,
+refresh scheduling, Heroic drop discovery, free-attempt/energy limits, and
+loss/error handling with mocked battles. They do not run real game actions.
+
 [Back to all tools](../README.md)

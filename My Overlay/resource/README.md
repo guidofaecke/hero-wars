@@ -21,4 +21,8 @@ reserves in the [F2P Advisor](../advisor/README.md). Remove private identifiers
 before sharing. Wait for fresh inventory/balance responses after an account
 switch. This overlay does not spend resources or open chests.
 
+Regression tests: `node --test "My Overlay/resource/resource-overlay.test.cjs"`
+from the repository root. Covers classification, balances, positive inventory
+counts, ascension exclusion, and other-account response filtering.
+
 [Back to all tools](../README.md)

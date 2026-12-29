@@ -96,4 +96,13 @@ they do not replace live game verification. Run the advisor and pet-overlay suit
 node --test "My Overlay/advisor/HeroWars-Live-F2P-Advisor.test.cjs" "My Overlay/pet/pet-overlay.test.cjs"
 ```
 
-Other tool directories include their own `.test.cjs` suites.
+Every custom `.user.js` under `My Overlay` has a matching `.test.cjs` suite.
+Run all custom-tool suites from the repository root:
+
+```sh
+find "My Overlay" -name '*.test.cjs' -exec node --test {} +
+```
+
+Coverage includes data normalization, library-derived reports, recommendation
+rules, and mocked automation safeguards; it is not exhaustive browser or
+game-mechanics coverage. Numbered reference exports are excluded.

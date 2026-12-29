@@ -20,4 +20,8 @@ accurately. Unknown costs do not mean free upgrades. After switching accounts,
 recheck selections and wait for fresh game data. The overlay does not level,
 evolve, equip, or fight with titans.
 
+Regression tests: `node --test "My Overlay/titan/titan-overlay.test.cjs"` from
+the repository root. Covers artifact-slot order, library upgrade costs,
+element fallbacks, and resolved/unavailable skin stats.
+
 [Dungeon Progress](../dungeon/README.md) | [Back to all tools](../README.md)

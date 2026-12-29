@@ -20,4 +20,9 @@ Copy output for AI-assisted F2P resource planning and combine it with the
 contents in the game before acting, and wait for fresh inventory data after
 switching accounts. This tool never opens chests or spends materials.
 
+Regression tests:
+`node --test "My Overlay/ascension-inventory/ascension-inventory.test.cjs"`
+from the repository root. Covers owned materials versus unopened chest
+contents, gear fallback filtering, and partial inventory preservation.
+
 [Back to all tools](../README.md)
