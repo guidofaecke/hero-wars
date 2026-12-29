@@ -12,7 +12,8 @@ based on the current roster and configured goals.
 
 ## Installation
 
-1. Install Tampermonkey and HeroWarsHelper.
+1. Install [Tampermonkey](https://www.tampermonkey.net/) and
+   [HeroWarsHelper](https://greasyfork.org/en/scripts/450693-herowarshelper).
 2. Import the desired `.user.js` files from `My Overlay` into Tampermonkey.
 3. Optionally install the **Azra submenu** companion and update its six
    supported tools to group their HWH buttons.
@@ -21,6 +22,10 @@ based on the current roster and configured goals.
 
 Install only scripts you intend to use. The standalone stats overlays are
 not required by the F2P Advisor.
+
+**Browser recommendation:** In general, these scripts work better in
+**Firefox** than in Chrome, based on personal use. Your experience may vary
+with browser versions and extension settings.
 
 ## HWH tools
 
